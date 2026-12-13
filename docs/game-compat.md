@@ -63,7 +63,7 @@
 | 游戏 | 处理 | 来源 |
 |---|---|---|
 | 《暗黑破坏神1》GBA 移植版 V1.0（简中/繁中标准版） | 把 ROM 内 0x66FD0 的 Flash 状态机存档后端整块换成社区 SRAM 修复版（1256 字节，起始地址一致，无需重定位） | **本线新增** |
-| 《暗黑破坏神1》GBA 移植版 V1.1（上游 0.9.7.8） | 该版后端位于别处且同时面向 FLASH1M 与 EZ4：用 veneer 把 empty / read_range / patch 三个导出入口整体跳到自编译的 SuperCard SRAM 驱动（64KB bank，放 ROM 末尾空洞） | **本线新增** |
+| 《暗黑破坏神1》GBA 移植版 V1.1（上游 0.9.7.8） | 该版后端位于别处且同时面向 FLASH1M 与 EZ4：用 veneer 把 empty / read_range / patch 三个导出入口整体跳到自编译的 SRAM 驱动（64KB bank，放 ROM 末尾空洞；裸 SRAM 路径取自上游 SuperCard 存档后端，SuperChis 上同样可用） | **本线新增** |
 
 两档都只在"这一块还是原始字节"时才动手（校验 12 字节序言 + 相对偏移处的函数序言），避免误伤别的改版。
 
@@ -97,7 +97,7 @@
 
 ## 七、已知限制
 
-- 只针对 **SuperChis**（`BOARD=chis`），SuperCard SD/Lite 未验证。
+- **只支持 SuperChis**（`BOARD=chis`）；SuperCard SD/Lite、EZ-Flash 等板型未适配、未验证。
 - 32MB ROM 依赖 SuperChis 的 32MB SDRAM（暗黑 V1.0/V1.1、机战 A 语音版都属于这一类）。
 - 同一游戏的不同区版/不同汉化组的版本，游戏代码和校验和都不同，需要各自的适配记录；表的 `quick_id` + sha256 是**精确匹配**，改一个字节就可能落到"未适配"。
 - 本仓库不含任何 ROM；适配记录里只有地址、校验和与补丁字节，不含游戏数据本体。

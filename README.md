@@ -31,7 +31,9 @@
 
 ## 这是什么
 
-[SuperFW](https://github.com/davidgfnet/superfw) 是跑在 GBA 烧录卡（SuperCard / SuperChis）上的固件：从 SD 卡浏览 ROM、识别并打游戏补丁、写 NOR、呼出游戏内菜单。它不是模拟器，也不是 ROM 管理器，而是"卡带自己的操作系统"。
+[SuperFW](https://github.com/davidgfnet/superfw) 是跑在 GBA 烧录卡上的固件：从 SD 卡浏览 ROM、识别并打游戏补丁、写 NOR、呼出游戏内菜单。它不是模拟器，也不是 ROM 管理器，而是"卡带自己的操作系统"。
+
+> **适用硬件：本仓库的固件只支持 SuperChis（`BOARD=chis`）。** 二进制按 SuperChis 编，别往 SuperCard SD / Lite、EZ-Flash 之类板型上刷——本分支没适配也没验证过，刷了不会正常工作。上游 SuperFW 支持多种 SuperCard 硬件，本仓库只是拿它当基线，不代表覆盖那些硬件。
 
 本仓库是它在 **SuperChis** 上的一个衍生版本，可以理解成三层：
 
@@ -134,13 +136,13 @@ UI 只是外壳，这条固件真正的价值是**游戏适配**：一堆汉化�
 - **龙珠 GT 汉化**、**西格玛星际传说 v1.2**、**战斗弹珠人 B 传说 v3_89**、**换装迷宫 3**、**横行霸道·复仇**
 - **X 战警 / 雷曼 4（D 商版）**、**甲虫王国 日版**、**神游 Famicom Mini Collection**、**神游·密特罗德 融合 简中**、**阿斯特堡的恶魔**
 - **宝可梦改版**：白金光、Monomyth、水银（本线新增的精确记录）、美化重制 beta0.1、冰魔计划 3.1、幻影之翼 DP、零、Phantom Wing
-- **《暗黑破坏神1》GBA 移植版 V1.0 / V1.1**：老版的 Flash 状态机存档后端在 SD 直跑时会往 `0x0E000000` 发命令导致整局白屏，本线把后端整块换成 SRAM（V1.0 原位替换 1256 字节；V1.1 改走三个导出入口的 veneer，跳到自编译的 64KB SuperCard SRAM 驱动），并修正 WAITCNT 写入值。EZ4 版 ROM 不支持。
+- **《暗黑破坏神1》GBA 移植版 V1.0 / V1.1**：老版的 Flash 状态机存档后端在 SD 直跑时会往 `0x0E000000` 发命令导致整局白屏，本线把后端整块换成 SRAM（V1.0 原位替换 1256 字节；V1.1 改走三个导出入口的 veneer，跳到自编译的 64KB SRAM 驱动；该驱动取自上游 SuperCard 存档后端的裸 SRAM 路径，在 SuperChis 上同样可用），并修正 WAITCNT 写入值。EZ4 版 ROM 不支持。
 
 **没有换库**：`res/hackpatches.db` 从 R88-B 版本原样提取并校验，md5 `70150f32b5b92dd6dae2ba517a290976`，与基线一致；字库与码表同样未动。Prism 阶段改的是界面与阅读器，不碰补丁匹配、存档后端、NOR 逻辑与 FatFs 集成。
 
 ## 如何使用
 
-### 一、刷入真机（SuperChis / SuperCard SD）
+### 一、刷入真机（仅 SuperChis）
 
 1. 先把你正在玩的游戏进度**转存到 TF 卡**（游戏内菜单 → 写档）。
 2. 把 `dist/SuperFW-Prism 1.0.fw` 拷到 SD 卡根目录（或用读卡器直接写进去）。
@@ -343,7 +345,7 @@ dist/           本版发布二进制 + SHA256SUMS
 
 ## 兼容性与已知问题
 
-- 只针对 **SuperChis**（`BOARD=chis`）。SuperCard SD / Lite 板型未验证。
+- **只支持 SuperChis**（`BOARD=chis`）。SuperCard SD / Lite、EZ-Flash 等其它卡带机未适配、未验证，刷上去不保证能起来，不要尝试。
 - 32MB ROM 依赖 SuperChis 的 32MB SDRAM。
 - 封面包不含任何版权图片；仓库里不带现成 pack。
 - 列表里文件名太长时，选中行会跑马灯滚动，截图容易截到半截——这是既有行为，不是 bug。
@@ -358,10 +360,21 @@ dist/           本版发布二进制 + SHA256SUMS
 - **[David Guillen Fandos (@davidgf)](https://github.com/davidgfnet/superfw)** — SuperFW 主体，GPL-3.0。
 - **[moribaka](https://github.com/moribaka/superfw-fix)** — superfw-fix / R88-B：SuperChis 兼容层与大规模 ROM 补丁库，本仓库的基线。
 - **[ChisBread](https://github.com/ChisBread/SuperChis)** — SuperChis 硬件与固件平台。
-- **[Electr0Whale](https://github.com/Electr0Whale/gba-mgba)** — 带 SuperChis 卡带模拟的 mGBA 分支，本项目的自动化验证与全部截图都出自它。
+- **[Electr0Whale](https://github.com/Electr0Whale/gba-mgba)** — 两件事都得记：
+  1. **他维护的 mGBA SuperChis 分支**（直接模拟 SuperChis 卡带、能挂 SD 卡镜像）。本项目**所有回归验证和全部截图**都出自它：12 套配色逐套过一遍、TXT 阅读器的 UTF-8 与 UTF-16LE 两组真实样本、封面包装载后 6 张卡带封面抓图，全靠它 headless 跑出来。
+  2. **他的 SuperChis 固件实现**，是我们做存档后端和卡带识别适配时的行为对照参考。
 - **FatFs**（ChaN）、**unscii / GNU Unifont / Fusion Pixel / 文泉驿** 字库、**upkr / apultra** 压缩器、随固件分发的各模拟器作者。
 
 第三方组件与许可明细见 [`CREDITS.md`](CREDITS.md)。
+
+### 我们的验证方式
+
+没有真机批测的条件，所以验证链是：
+
+1. 自己造测试卡镜像（`.superfw/` 设置 + 若干 4MB ROM + 几本不同编码的 txt + 真实 `covers.pak`）；
+2. 用 mGBA 的 SuperChis 分支 headless 启动固件，SD 卡开 `writeback`，让设置、书签、编码记忆真正落盘；
+3. 脚本循环改 `/.superfw/ui-settings.txt` 的 `theme=`，逐套拍列表页与设置页，再走一遍阅读器（打开/翻页/全屏/菜单/自动编码）和封面装载；
+4. 拼成 6 张对照图放进 `docs/screenshots/`，每次改动前后逐项比，确认旧问题不复发。
 
 ## 许可
 

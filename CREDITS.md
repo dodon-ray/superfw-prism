@@ -9,7 +9,8 @@
 | SuperFW | David Guillen Fandos（[@davidgf](https://github.com/davidgfnet/superfw)） | 固件主体：菜单、加载器、补丁引擎、游戏内菜单、存档、FatFs 集成等 | GPL-3.0 |
 | superfw-fix / R88-B | [moribaka](https://github.com/moribaka/superfw-fix) | SuperChis 兼容层、内置补丁库与大量 ROM 适配记录；本仓库的基线 | GPL-3.0（SuperFW 衍生） |
 | SuperChis | [ChisBread](https://github.com/ChisBread/SuperChis) | SuperChis 硬件平台与其固件生态 | 见上游仓库 |
-| gba-mgba（SuperChis 调试分支） | [Electr0Whale](https://github.com/Electr0Whale/gba-mgba) | 开发期使用的 headless 模拟器，用于存档验证、回归对比与全部截图；不随本仓库分发 | MPL-2.0（mGBA） |
+| gba-mgba（SuperChis 分支） | [Electr0Whale](https://github.com/Electr0Whale/gba-mgba) | 能模拟 SuperChis 卡带并挂载 SD 卡镜像的 mGBA 分支。本项目的回归验证与**全部截图**都出自它：12 套配色逐套验证、TXT 阅读器 UTF-8 / UTF-16LE 真实样本、封面包装载后的卡带封面抓图；SD 卡开 `writeback` 让设置与阅读进度真正落盘。不随本仓库分发 | MPL-2.0（mGBA） |
+| SuperChis 固件实现（行为参考） | [Electr0Whale](https://github.com/Electr0Whale) | 其 SuperChis 固件分支作为卡带识别、存档后端与升级路径的行为对照参考；本项目未复制其代码 | 见上游仓库 |
 
 ## 第三方库与资源
 
@@ -53,4 +54,4 @@
 ## 关于封面与 ROM
 
 - 本仓库**不包含任何游戏 ROM**，也不提供下载链接。
-- 本仓库**不包含任何游戏封面图**，`covers.pak` 需由使用者用自己的图片离线生成。卡带封面版权归原厂商/原设计者，请只在合法持有的副本范围内使用。
+- 本仓库附带的 `covers/covers.pak`（2915 张卡带封面）与 Release 附件里的同名文件，**只包含封面缩略图**，不含任何 ROM 或游戏数据；封面版权归原厂商/原设计者，仅用于卡带识别显示，权利人要求可随时下架。想要自己的封面，用 `tools/coverart-pack.py` 重打一份替换即可。

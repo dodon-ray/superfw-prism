@@ -37,7 +37,7 @@
 - 内置补丁库 `res/hackpatches.db`（`HDB2`，revision 76）：**2482 条**记录。
 - 精确版本表 `res/rom-patches/menu-remediation-20261109.json`：**796 个 ROM 精确版本**；`upstream-duplicates.json` 另归档 144 条与上游库输出完全相同的记录，不重复入库。
 - 携带式精确记录 `src/extra_patches.c`：**5 条**，按 ROM 大小 + 8 偏移采样哈希命中，兜底补丁库匹配不上的改版（宝可梦 白金光 / Monomyth / 水银 等）。
-- 代码级兼容配置：**《暗黑破坏神1》GBA 移植版 V1.0 / V1.1** 存档后端替换（V1.0 原位替换 1256 字节 SRAM 后端；V1.1 用 veneer 改三个导出入口，跳到 64KB SuperCard SRAM 驱动）+ WAITCNT `0x4317 → 0x4000` 修正。
+- 代码级兼容配置：**《暗黑破坏神1》GBA 移植版 V1.0 / V1.1** 存档后端替换（V1.0 原位替换 1256 字节 SRAM 后端；V1.1 用 veneer 改三个导出入口，跳到 64KB SRAM 驱动（裸 SRAM 路径取自上游 SuperCard 存档后端，在 SuperChis 上同样可用））+ WAITCNT `0x4317 → 0x4000` 修正。
 - **补丁优先级改造**：精确记录命中强制 `Hack 加强`，旧 `.patch` 缓存 / 全局默认策略 / 单 ROM `.config` 均不能覆盖；精确记录带 RTC 时默认开启；旧缓存补丁不得自行指定 scatter 布局。
 
 ### 未改动（有意为之）

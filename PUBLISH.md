@@ -6,11 +6,11 @@
 
 - **仓库名**：`superfw-prism`
 - **一句话描述（Description）**：
-  `SuperChis 上的 SuperFW 衍生固件：12 套配色、ROM 封面缩略图、带编码记忆的 TXT 小说阅读器`
+  `仅支持 SuperChis 的 SuperFW 衍生固件：12 套配色、ROM 封面缩略图、带编码记忆的 TXT 小说阅读器`
   英文备选：
-  `A SuperFW fork for SuperChis with 12 colour themes, ROM cover thumbnails and a TXT reader with per-book encoding memory.`
+  `A SuperFW fork for SuperChis only: 12 colour themes, ROM cover thumbnails, TXT reader with per-book encoding memory.`
 - **Topics**：
-  `gba` `superfw` `supercard` `superchis` `flashcart` `homebrew` `firmware` `txt-reader` `theme`
+  `gba` `superfw` `superchis` `flashcart` `homebrew` `firmware` `txt-reader` `theme` `coverart`
 - **License**：`GNU General Public License v3.0`
 - **Website**：留空即可
 
@@ -47,13 +47,15 @@ Release 正文（直接粘贴）：
 ```markdown
 第一个完整版本。基于 SuperFW v0.22 + R88-B（SuperChis）中文与兼容线。
 
+> **适用硬件：只支持 SuperChis（`BOARD=chis`）。** 本固件按 SuperChis 编，SuperCard SD / Lite、EZ-Flash 等其它卡带机没适配也没验证，不要刷。上游 SuperFW 支持多种 SuperCard 硬件，这里是拿它当基线，不代表覆盖面扩大。
+
 ## 游戏适配
 
 这条线的重点不是换皮，是让一堆汉化版/改版/D 商版/非官方移植版能跑起来：
 
 - 内置补丁库 `hackpatches.db`：**2482 条**记录；精确版本表 `menu-remediation-20261109.json`：**796 个 ROM 精确版本**（size + sha256 + quick_id + 8 个采样偏移）。
 - 携带式精确记录 `extra_patches.c`：**5 条**，补丁库匹配不上时按采样哈希兜底（宝可梦 白金光 / Monomyth / 水银 等改版，含 RTC 变体）。
-- **《暗黑破坏神1》GBA 移植版 V1.0 / V1.1**：老版 Flash 存档后端在 SD 直跑时会往 `0x0E000000` 发命令导致整局白屏，本线把后端整块换成 SRAM（V1.0 原位替换 1256 字节；V1.1 改三个导出入口的 veneer，跳自编译 64KB SuperCard SRAM 驱动），并修正 WAITCNT 写入值。EZ4 版 ROM 不支持。
+- **《暗黑破坏神1》GBA 移植版 V1.0 / V1.1**：老版 Flash 存档后端在 SD 直跑时会往 `0x0E000000` 发命令导致整局白屏，本线把后端整块换成 SRAM（V1.0 原位替换 1256 字节；V1.1 改三个导出入口的 veneer，跳自编译 64KB SRAM 驱动（裸 SRAM 路径取自上游 SuperCard 存档后端，在 SuperChis 上同样可用）），并修正 WAITCNT 写入值。EZ4 版 ROM 不支持。
 - **补丁优先级改造**：精确记录命中强制 `Hack 加强`，卡上旧 `.patch` 缓存、全局默认策略、单 ROM `.config` 都顶不掉它；精确记录带 RTC 时默认开启；旧缓存补丁不得自行指定 scatter 布局。修掉"换 ROM 后旧缓存把新 ROM 带歪、进游戏白屏"。
 - 重点标题：机战 A 语音 1.4、宝可梦 拉撒路、Quake 原型版、Payback 欧版、Famicom Mini/Classic NES 一批、龙珠 GT、西格玛星际传说 v1.2、战斗弹珠人 B 传说、换装迷宫 3、横行霸道·复仇、X 战警/雷曼 4（D 商版）、甲虫王国、神游 Famicom Mini Collection、神游·密特罗德 融合、阿斯特堡的恶魔、宝可梦改版（白金光/Monomyth/水银/美化重制/冰魔计划/幻影之翼 DP/零/Phantom Wing）。
 - 完整清单、匹配优先级与验证方法见 `docs/game-compat.md`。
@@ -102,7 +104,9 @@ python3 tools/coverart-pack.py <卡根目录>
 
 ## 致谢
 
-davidgf（SuperFW）、moribaka（superfw-fix / R88-B）、ChisBread（SuperChis）、Electr0Whale（gba-mgba SuperChis 分支，本项目全部验证与截图都出自它）。第三方组件许可见仓库 `CREDITS.md`。
+**特别感谢 Electr0Whale**：他维护的 mGBA SuperChis 分支能直接模拟 SuperChis 卡带并挂载 SD 卡镜像，本项目的全部回归验证与截图都出自它（12 套主题逐套过、TXT 阅读器 UTF-8/UTF-16LE 样本、封面包装载抓图）；他的 SuperChis 固件实现也是我们做存档后端与卡带识别适配时的行为对照参考。
+
+其余上游：davidgf（SuperFW）、moribaka（superfw-fix / R88-B）、ChisBread（SuperChis）。第三方组件许可见仓库 `CREDITS.md`。
 
 GPL-3.0。不含任何 ROM，也不含版权封面素材。
 ```
