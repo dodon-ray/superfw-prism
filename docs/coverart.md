@@ -6,7 +6,9 @@
 /.superfw/covers.pak
 ```
 
-本仓库**不附带任何封面图片**，也不附带现成的 `covers.pak`（卡带封面版权归原厂商）。你需要用自己的图片离线生成一次。
+本仓库**自带**一份可用的包：[`covers/covers.pak`](../covers/covers.pak)（2915 张、约 21 MB）。拷到卡里 `/.superfw/covers.pak` 即可；Release 的 `superfw-prism-1.0.zip` 里也有一份（`封面包/covers.pak`）。
+
+也可以用自己的图片离线生成一份（下面步骤），更适合自己的游戏库。封面图版权归各自权利人，本包只用于卡带识别显示。
 
 ---
 
