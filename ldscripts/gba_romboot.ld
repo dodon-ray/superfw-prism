@@ -28,8 +28,8 @@ MEMORY {
 
 /* The first stage must be under 1KiB, so it is properly mapped. */
 ASSERT(_main_end - _start <= 1024, "Bootloader 1st stage exceeds 1KiB")
-/* The bootloader should use less than 4KiB (copied in one go at boot). */
-ASSERT(_end_bootloader - _start <= 4*1024, "Bootloader exceeds 4KiB")
+/* The bootloader should use less than 3KiB. */
+ASSERT(_end_bootloader - _start <= 3*1024, "Bootloader exceeds 3KiB")
 
 SECTIONS
 {

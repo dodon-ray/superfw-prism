@@ -199,6 +199,7 @@ enum {
   SettFastSD,
   #ifdef SUPPORT_NORGAMES
   SettVerifyNOR,
+  SettSlowNOR,
   #endif
   SettFastEWRAM,
   SettSaveLoc,
@@ -796,20 +797,33 @@ bool ingame_menu_avail_sdram(const t_load_gba_info *info) {
   const t_patch *p = get_game_patch(info);
   unsigned image_size = patch_rom_size(info->romfs, p, info->rtc_patch_enabled);
   unsigned cheats = spop.p.load.l.use_cheats ? spop.p.load.l.cheats_size : 0;
+#ifdef HACK_ENHANCED_2
+  unsigned ds_size = info->use_dsaving ? DIRSAVE_REQ_SPACE : 0;
+  unsigned required = ROUND_UP2(resident_menu_required(true, cheats) + ds_size, 1024);
+  unsigned romrsize = MAX(image_size, ROUND_UP2(info->romfs, 1024) + (info->romfs < MAX_GBA_ROM_SIZE ? 1024 : 0));
+  if (romrsize + required > MAX_GBA_ROM_SIZE &&
+      (!p || p->hole_size < required || p->hole_addr + p->hole_size > MAX_GBA_ROM_SIZE) &&
+      (ds_size || !menu_layout_available(p, cheats))) return false;
+#else
   // Necessary size to load the IGM (+fonts +cheats)
   unsigned igm_reqsz = ROUND_UP2(ingame_menu_payload.menu_rsize + font_block_size() + cheats, 1024);
+  bool compact = false;
 
   // If the ROM is too big, must use some hole to load the menu.
   if (image_size > MAX_GBA_ROM_SIZE - igm_reqsz) {
     if (p && !cheats && p->hole_size < igm_reqsz)
       igm_reqsz = ROUND_UP2(ingame_menu_payload.menu_rsize + font_menu_subset_size(lang_id), 1024);
-    if (image_size > MAX_GBA_ROM_SIZE-igm_reqsz && (!p || p->hole_size < igm_reqsz))
+    if (image_size > MAX_GBA_ROM_SIZE-igm_reqsz && (!p || p->hole_size < igm_reqsz)) {
       igm_reqsz=ROUND_UP2(ingame_menu_compact_payload.menu_rsize+(cheats?font_block_size():font_menu_compact_size(lang_id))+cheats,1024);
+      compact = true;
+    }
+    igm_reqsz-=ingame_menu_body_savings(compact) & ~1023u;
     // Discard holes that are too small, or not well formed.
     if (image_size > MAX_GBA_ROM_SIZE-igm_reqsz &&
         (!p || p->hole_size < igm_reqsz || p->hole_addr + p->hole_size > info->romfs) &&
         !menu_layout_available(p,cheats)) return false;   // Too big to fit the menu!
   }
+#endif
 
   // Check if the patches exist and have proper IRQ support.
   return patch_igm_supported(p, false);
@@ -832,6 +846,12 @@ bool ingame_menu_avail_flash(const t_load_gba_info *info) {
   return patch_igm_supported(p, true);
 }
 
+static bool dirsav_mode_supported(const t_patch *patch) {
+  // 带自有 SRAM 写入函数的记录即使为菜单登记了空位，也继续使用 SRAM。
+  return patch && patch->menu_layout != PATCH_RESIDENT_MENU_SRAM_ONLY &&
+         supports_directsave(patch->save_mode);
+}
+
 // Calculates whether DirectSaving can be used given some information.
 bool dirsav_avail_sdram(const t_load_gba_info *info) {
   const t_patch *p = get_game_patch(info);
@@ -848,7 +868,7 @@ bool dirsav_avail_sdram(const t_load_gba_info *info) {
       return false;   // Too big to fit!
   }
 
-  return (p && supports_directsave(p->save_mode));
+  return dirsav_mode_supported(p);
 }
 
 bool dirsav_avail_flash(const t_load_gba_info *info) {
@@ -862,7 +882,7 @@ bool dirsav_avail_flash(const t_load_gba_info *info) {
       return false;   // Too big to fit!
   }
 
-  return (p && supports_directsave(p->save_mode));
+  return dirsav_mode_supported(p);
 }
 
 bool rtcemu_avail(const t_load_gba_info *info) {
@@ -975,6 +995,9 @@ static bool prepare_gba_info(
 
   // Fill defaults as requested if possible.
   info->rtc_patch_enabled = st->use_rtc && rtcemu_avail(info);
+#ifdef HACK_ENHANCED_2
+  info->use_dsaving = false;
+#endif
   // 内置记录本身带 RTC 支持时默认开启（每 ROM 的旧 .config 里 rtc=0 也覆盖）。
   if (exact_match && patch_rtc_supported(&info->patches_hack))
     info->rtc_patch_enabled = true;
@@ -983,6 +1006,10 @@ static bool prepare_gba_info(
   bool allowds = load_sdram ? dirsav_avail_sdram(info) : dirsav_avail_flash(info);
 
   info->use_dsaving = st->use_dsaving && allowds;
+#ifdef HACK_ENHANCED_2
+  if (load_sdram && info->use_dsaving)
+    info->ingame_menu_enabled &= ingame_menu_avail_sdram(info);
+#endif
 
   return true;
 }
@@ -1205,7 +1232,10 @@ static void load_patchdb_action(bool confirm) {
 
 unsigned guess_file_type(const uint8_t *header) {
   const t_rom_header *gbah = (t_rom_header*)header;
-  uint32_t sig = *(uint32_t*)header;
+  union {
+    uint32_t sig;
+    uint32_t data[0];
+  } *hdr = (void*)header;
 
   if (gbah->fixed == 0x96 && gbah->unit_code == 0x00 && gbah->devtype == 0x00 &&
       header[3] == 0xEA /* Starts with an unconditional branch */ &&
@@ -1213,10 +1243,12 @@ unsigned guess_file_type(const uint8_t *header) {
     return FileTypeGBA;
   else if (validate_gb_header(&header[0x100]))
     return FileTypeGB;
-  else if (sig == 0x1A53454E)
+  else if (hdr->sig == 0x1A53454E)
     return FileTypeNES;
-  else if (sig == 0x31424450)
+  else if (hdr->sig == 0x31424450)
     return FileTypePatchDB;
+  else if (hdr->data[3] == 0x4B4E5320 && hdr->data[6] == 0x4E4F4954)
+    return FileTypeNGP;
 
   return FileTypeUnknown;
 }
@@ -1926,7 +1958,7 @@ static void render_gbarom_info(volatile uint8_t *frame, const char *dispname,
 static const char *render_gbarom_patching(volatile uint8_t *frame, const t_load_gba_info *info, int selector) {
   draw_central_text(msgs[lang_id][MSG_GBALOAD_MPATCH], frame, SCREEN_WIDTH/2, 23);
   draw_text_ovf(msgs[lang_id][MSG_DEFS_PATCH], frame, 12, 44, 224);
-  draw_central_text(msgs[lang_id][MSG_PATCH_TYPE0 + info->patch_type], frame, 162, 44);
+  draw_central_text(msgs[lang_id][info->patch_type == PatchHack ? MSG_HACK_ENHANCED_2 : MSG_PATCH_TYPE0 + info->patch_type], frame, 162, 44);
   draw_text_ovf(msgs[lang_id][MSG_LOADER_SAVET], frame, 12, 62, 224);
   draw_central_text(msgs[lang_id][MSG_LOADER_ST0 + (info->use_dsaving ? 0 : 1)], frame, 170, 62);
   draw_text_ovf(msgs[lang_id][MSG_LOADER_MENU], frame, 12, 80, 224);
@@ -2199,6 +2231,10 @@ void render_settings(volatile uint8_t *frame) {
     draw_text_ovf(msgs[lang_id][MSG_SETT_VERNOR], frame, 8, offy + rowh*optcnt, 224);
     draw_central_text(msgs[lang_id][use_verify_nor ? MSG_KNOB_ENABLED : MSG_KNOB_DISABLED], frame, colx, offy + rowh*optcnt++);
   }
+  if (optnum++ >= baseopt && optcnt < maxrows) {
+    draw_text_ovf(msgs[lang_id][MSG_SETT_SLOWNOR], frame, 4, offy + rowh*optcnt, 154);
+    draw_central_text(msgs[lang_id][use_slow_nor ? MSG_KNOB_ENABLED : MSG_KNOB_DISABLED], frame, 199, offy + rowh*optcnt++);
+  }
   #endif
 
   if (optnum++ >= baseopt && optcnt < maxrows) {
@@ -2247,7 +2283,7 @@ void render_settings(volatile uint8_t *frame) {
 
   if (optnum++ >= baseopt && optcnt < maxrows) {
     draw_text_ovf(msgs[lang_id][MSG_DEFS_PATCH], frame, 8, offy + rowh*optcnt, 224);
-    draw_central_text(msgs[lang_id][MSG_PATCH_TYPE0 + patcher_default], frame, colx, offy + rowh*optcnt++);
+    draw_central_text(msgs[lang_id][patcher_default == PatchHack ? MSG_HACK_ENHANCED_2 : MSG_PATCH_TYPE0 + patcher_default], frame, colx, offy + rowh*optcnt++);
   }
 
   if (optnum++ >= baseopt && optcnt < maxrows) {
@@ -2329,6 +2365,7 @@ void render_settings(volatile uint8_t *frame) {
                         smenu.set.selector == DefsPrefDS   ? MSG_LOADER_PREFDSI :
                         #ifdef SUPPORT_NORGAMES
                         smenu.set.selector == SettVerifyNOR ? MSG_VERNOR_I :
+                        smenu.set.selector == SettSlowNOR   ? MSG_SLOWNOR_I :
                         #endif
                         MSG_EMPTY;
     draw_text_ovf_rotate(msgs[lang_id][help_msg], frame, 4, SCREEN_HEIGHT - 18, 232, &smenu.anim_state);
@@ -3639,6 +3676,8 @@ static void keypress_menu_settings(unsigned newkeys) {
     #ifdef SUPPORT_NORGAMES
     else if (smenu.set.selector == SettVerifyNOR)
       use_verify_nor ^= 1;
+    else if (smenu.set.selector == SettSlowNOR)
+      use_slow_nor ^= 1;
     #endif
   }
 

@@ -20,3 +20,8 @@
 /out/
 
 /out/
+
+# 构建生成物
+/src/autogen/
+/res/hack-enhanced-2.db
+/src/patch_library_offsets.h

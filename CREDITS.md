@@ -7,9 +7,9 @@
 | 组件 | 作者 / 来源 | 说明 | 许可 |
 |---|---|---|---|
 | SuperFW | David Guillen Fandos（[@davidgf](https://github.com/davidgfnet/superfw)） | 固件主体：菜单、加载器、补丁引擎、游戏内菜单、存档、FatFs 集成等 | GPL-3.0 |
-| superfw-fix / R88-B | [moribaka](https://github.com/moribaka/superfw-fix) | SuperChis 兼容层、内置补丁库与大量 ROM 适配记录；本仓库的基线 | GPL-3.0（SuperFW 衍生） |
+| superfw-fix / R88-B | [moribaka](https://github.com/moribaka/superfw-fix) | SuperChis 兼容层、内置补丁库与大量 ROM 适配记录。1.0 的基线是 R88-B（v0.22 线），**1.1 的基线是它的 `superchis-v0.24`**：补丁库、NOR 兼容模式、常驻游戏内菜单、RTC 与刷写修复都来自这里 | GPL-3.0（SuperFW 衍生） |
 | SuperChis | [ChisBread](https://github.com/ChisBread/SuperChis) | SuperChis 硬件平台与其固件生态 | 见上游仓库 |
-| gba-mgba（SuperChis 分支） | [Electr0Whale](https://github.com/Electr0Whale/gba-mgba) | 能模拟 SuperChis 卡带并挂载 SD 卡镜像的 mGBA 分支。本项目的回归验证与**全部截图**都出自它：12 套配色逐套验证、TXT 阅读器 UTF-8 / UTF-16LE 真实样本、封面包装载后的卡带封面抓图；SD 卡开 `writeback` 让设置与阅读进度真正落盘。不随本仓库分发 | MPL-2.0（mGBA） |
+| gba-mgba（SuperChis 分支） | [Electr0Whale](https://github.com/Electr0Whale/gba-mgba) | 能模拟 SuperChis 卡带并挂载 SD 卡镜像的 mGBA 分支，**没有它这个项目根本没法验证**：SuperChis 的卡带接口、SD 挂载、存档后端时序都靠它跑起来。本仓库 1.0 / 1.1 的全部回归与**全部截图**（headless 抓帧）都出自它——12 套配色逐套验证、TXT 阅读器真实样本、封面包装载、6/7 页签布局、v0.24 与本次固件的 A/B 对照。不随本仓库分发 | MPL-2.0（mGBA） |
 | SuperChis 固件实现（行为参考） | [Electr0Whale](https://github.com/Electr0Whale) | 其 SuperChis 固件分支作为卡带识别、存档后端与升级路径的行为对照参考；本项目未复制其代码 | 见上游仓库 |
 
 ## 第三方库与资源

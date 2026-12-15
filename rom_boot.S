@@ -58,6 +58,7 @@
 #define PATCH_DB_ADDR    0x09D00000     @ Where patch db lives
 #define ASSETS_ADDR      0x09E00000     @ Where assets (emu/menu) live
 
+#define REG_IO_BASE      0x04000000
 #define REG_DISPCNT      0x04000000
 #define REG_BG2CNT       0x0400000C
 #define REG_BG2PA        0x04000020
@@ -185,7 +186,7 @@ main:
   @ Resume execution at IWRAM, do the re-offset trick.
   mov r1, $(GAMEPAK_BASEADDR - WRAM_BOOTM_ADDR)
   sub pc, pc, r1
-  nop; nop;
+  nop
 
   @ When using bigger flashes, map the flash mirrored N times.
   #ifdef SUPERCHIS_IO
@@ -207,21 +208,19 @@ main:
   mov r0, $GAMEPAK_BASEADDR
   mov r1, $(32 / 4 - 1)  @ Number of blocks to check
   mov r12, $0x4          @ Assume booting from flash
-  ldmia r0, {r4-r7}
+  ldmia r0, {r2-r5}
 
   1:
     add r0, $(4*1024*1024)   @ Use 4MiB blocks (compatible with bigger flash)
-    ldmia r0, {r8-r11}   @ Compare the first 16 bytes of each block block.
-    cmp   r4, r8
+    ldmia r0, {r6-r9}        @ Compare the first 16 bytes of each block block.
+    cmp   r2, r6
+    cmpeq r3, r7
+    cmpeq r4, r8
     cmpeq r5, r9
-    cmpeq r6, r10
-    cmpeq r7, r11
-    movne r12, $0x5      @ Running from SDRAM, set flag, break loop.
-    bne 2f
+    movne r12, $0x5          @ Running from SDRAM, set flag.
 
     subs r1, $1
     bne 1b
-  2:
 
   @ Unconditionally set the guessed mode, to ensure the map is not bonkers
   @ (like in the Flash case when WE=0, I suspect a CPLD bug)
@@ -236,7 +235,7 @@ main:
   @ Now proceed to copy the full bootloader into IWRAM, not just the first KB.
   mov r0, $GAMEPAK_BASEADDR
   mov r1, $WRAM_BOOTM_ADDR
-  mov r2, $((4096 - 1024) / 16)  @ Fixed 4KB bootloader size.
+  mov r2, $(2048 / 4 / 4)     @ Fixed 3KB bootloader size.
   @ Skip the already copied 1024 bytes
   add r0, $1024
   add r1, $1024
@@ -253,14 +252,12 @@ _main_end:
   @ Check if mem[0x02000000] == mem[0x02040000].
   mov r0, $0x02000000
   add r1, r0, $(256*1024)
-  ldr r2, =0xDEADBEEF
-  ldr r3, =0xBADC0DE1
-  str r2, [r0]           @ these two positions should be the same in GBA
-  str r3, [r1]           @ on NDS these are two different memory positions tho.
+  str r0, [r0]           @ these two positions should be the same in GBA
+  str r1, [r1]           @ on NDS these are two different memory positions tho.
 
-  ldr r2, [r0]
-  ldr r3, [r1]
-  cmp r2, r3
+  ldr r0, [r0]
+  ldr r1, [r1]
+  cmp r0, r1
   bne nds_boot_detected  @ They are different, therefore we have an NDS device
 
 
@@ -274,7 +271,7 @@ _main_end:
   mov r0, $0x8
   swi 0x10000
   @ Copy palette
-  ldr r0, =boot_logo_pal
+  adr r0, boot_logo_pal
   mov r1, $0x05000000
   ldm r0, {r2-r5}
   stm r1, {r2-r5}
@@ -311,15 +308,7 @@ _main_end:
   mov r1, $0      @ Base block, palette mode, etc
   strh r1, [r0]
 
-  @ Setup bitmap offset regs
-  mov r1, $0
-  mov r2, $0x0100
-  ldr r0, =REG_BG2PA; strh r2, [r0]
-  ldr r0, =REG_BG2PB; strh r1, [r0]
-  ldr r0, =REG_BG2PC; strh r1, [r0]
-  ldr r0, =REG_BG2PD; strh r2, [r0]
-  ldr r0, =REG_BG2X ; str r1, [r0]
-  ldr r0, =REG_BG2Y ; str r1, [r0]
+  bl setup_bg2_regs
 
   @ Enable screen again. Bitmap 8bit mode
   ldr r1, =0x0404    // Mode 4, BG2 enabled
@@ -376,21 +365,13 @@ _main_end:
   mov r2, $((cheat_gbk_end - cheat_gbk_start + 2047) / 2048)
   bl sdram_copy
 
-  @ Keep a second copy above the font assets: on some SD cards the
-  @ area right after the patch DB gets reused, so the reader picks
-  @ whichever copy validates at run time.
-  ldr r0, =cheat_gbk_start
-  ldr r1, =0x09E40000
-  mov r2, $((cheat_gbk_end - cheat_gbk_start + 2047) / 2048)
-  bl sdram_copy
-
   ldr r0, =assets_start
   mov r1, $ASSETS_ADDR
   mov r2, $((assets_end - assets_start + 2047) / 2048)
   bl sdram_copy
 
   @ Now we can proceed to unpack the firmware to EWRAM
-  #ifdef SUPERCHIS_IO
+  #if defined(SUPERCHIS_IO) && !defined(HACK_ENHANCED_2)
     ldr r0, =ingame_body_start
     ldr r1, =0x09F00000
     mov r2, $((ingame_body_end - ingame_body_start + 2047) / 2048)
@@ -402,6 +383,16 @@ _main_end:
     ldr r0, =menu_languages_start
     ldr r1, =0x09F20000
     mov r2, $((menu_languages_end - menu_languages_start + 2047) / 2048)
+    bl sdram_copy
+  #endif
+  #ifdef HACK_ENHANCED_2
+    ldr r0, =ingame_body_start
+    ldr r1, =0x09F00000
+    mov r2, $((ingame_body_end - ingame_body_start + 2047) / 2048)
+    bl sdram_copy
+    ldr r0, =ingame_compact_body_start
+    ldr r1, =0x09F10000
+    mov r2, $((ingame_compact_body_end - ingame_compact_body_start + 2047) / 2048)
     bl sdram_copy
   #endif
   mov r0, r12
@@ -419,6 +410,16 @@ _main_end:
   #endif
 
   @ Proceed to launch/boot the actual firmware!
+  #ifdef SUPERCHIS_IO
+    @ EWRAM 头部第三个字记录当前固件的菜单正文来源。
+    mov r0, $0x02000000
+    cmp r12, $0x4
+    ldreq r1, =ingame_body_start
+    movne r1, $0
+    str r1, [r0, #8]
+    ldreq r1, =ingame_compact_raw_body
+    str r1, [r0, #12]
+  #endif
   @ Reset to EWRAM using SoftReset
   mov r0, $0x04000000
   mov r1, $1
@@ -441,6 +442,7 @@ boot_logo:
   .byte 0x00,0x00,0x00,0x00,0x10,0x10,0x00,0x10,0x10,0x00,0x00,0x10,0x00,0x00,0x10,0x00,0x15,0x15,0x55,0x55,0x11,0x51,0x15,0x50
   .byte 0x00,0x00,0x11,0x11,0x00,0x01,0x11,0x00,0x10,0x00,0x00,0x11,0x11,0x10,0x10,0x00,0x15,0x15,0x55,0x55,0x15,0x55,0x15,0x50
   .byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x55,0x55,0x55,0x55,0x55,0x55,0x00
+  .balign 4
 
 boot_logo_pal:
   .hword 0x0000,0x73df,0x5a3f,0x6791,0x335f,0x413c,0x0000,0x0000
@@ -549,12 +551,12 @@ arm7_bootaddr:
   cmp r2, $3                   @ Check if it's in WRAM
   bne 1f
 
-    ldr r2, [r0, #60]            @ Load size
-    ldr r3, =NDS_WRAM_MIRROR     @ ARM9 placed the data here!
+    ldr r0, [r0, #60]            @ Load size
+    ldr r2, =NDS_WRAM_MIRROR     @ ARM9 placed the data here!
     2:
-      ldm r3!, {r4-r11}
-      stm r1!, {r4-r11}          @ Copy the data into the final addr
-      subs r2, $32
+      ldm r2!, {r3-r10}
+      stm r1!, {r3-r10}          @ Copy the data into the final addr
+      subs r0, $32
       bgt 2b
   1:
 
@@ -634,14 +636,7 @@ arm9_bootaddr_itcm:
   strh r1, [r0]
 
   @ Setup bitmap offset regs
-  mov r1, $0
-  mov r2, $0x0100
-  ldr r0, =REG_BG2PA; strh r2, [r0]
-  ldr r0, =REG_BG2PB; strh r1, [r0]
-  ldr r0, =REG_BG2PC; strh r1, [r0]
-  ldr r0, =REG_BG2PD; strh r2, [r0]
-  ldr r0, =REG_BG2X ; str r1, [r0]
-  ldr r0, =REG_BG2Y ; str r1, [r0]
+  bl setup_bg2_regs
 
   @ Enable VRAM-A and allow CPU access
   @ Enable VRAM-D and map it to the ARM9
@@ -660,16 +655,16 @@ arm9_bootaddr_itcm:
     subs r1, $16
     bne 1b
   @ Copy palette
-  ldr r0, =boot_logo_pal
+  adr r0, boot_logo_pal
   mov r1, $0x05000000
-  ldm r0, {r2-r5}
-  stm r1, {r2-r5}
+  ldm r0, {r2-r3}
+  stm r1, {r2-r3}
   @ Draw logo
-  ldr r0, =boot_logo
-  ldr r1, =(0x06000000 + (NDS_SWIDTH-48*4)/2 + ((NDS_SHEIGHT-15*4)/2) * NDS_SWIDTH)
-  mov r3, $15
+  adr r0, boot_logo
+  ldr r1, =(0x06000000 + (NDS_SWIDTH-31*4)/2 + ((NDS_SHEIGHT-7*4)/2) * NDS_SWIDTH)
+  mov r3, $7
   1:
-    mov r2, $24
+    mov r2, $16
     2:
       ldrb r4, [r0], #1    @ Copy to 4 columns
       mov r5, r4, lsr #4
@@ -688,7 +683,7 @@ arm9_bootaddr_itcm:
       str r5, [r1], #4
       subs r2, $1
       bne 2b
-    add r1, $(NDS_SWIDTH-48*4 + NDS_SWIDTH*3)
+    add r1, $(NDS_SWIDTH-32*4 + NDS_SWIDTH*3)
     subs r3, $1
     bne 1b
 
@@ -714,12 +709,27 @@ arm9_bootaddr_itcm:
   swi 0x0                    @ Reset to RAM (ewram payload)
 
 
+setup_bg2_regs:
+  @ Setup bitmap offset regs
+  mov r1, $0
+  mov r2, $0x0100
+  mov r0, $REG_IO_BASE
+  strh r2, [r0, #(REG_BG2PA - REG_IO_BASE)]
+  strh r1, [r0, #(REG_BG2PB - REG_IO_BASE)]
+  strh r1, [r0, #(REG_BG2PC - REG_IO_BASE)]
+  strh r2, [r0, #(REG_BG2PD - REG_IO_BASE)]
+  str  r1, [r0, #(REG_BG2X  - REG_IO_BASE)]
+  str  r1, [r0, #(REG_BG2Y  - REG_IO_BASE)]
+  bx lr
+
 @ Include decompression routines here
 
 #define _APPACK_HWORD_VERSION
 #include "src/unpack.S"
 
+#if defined(COMPRESS_FIRMWARE) || defined(COMPRESS_PATCHES)
 #include "src/upkrunpack.S"
+#endif
 
 @ Place constants here.
 .pool
@@ -737,7 +747,10 @@ payload_ewram:
 payload_ewram_end:
 
 patches_start:
-  #if defined(COMPRESS_PATCHES)
+  #ifdef HACK_ENHANCED_2
+    #include "src/patch_library_offsets.h"
+    .incbin "res/hack-enhanced-2.db", 0, HACK2_BASE_DB_SIZE
+  #elif defined(COMPRESS_PATCHES)
     .incbin "res/patches.db.comp"
   #else
     .incbin "res/patches.db"
@@ -829,9 +842,39 @@ assets_end:
   // 压缩字库空出的固件区域容纳完整自有库，固定 NOR 入口位置保持。
   .balign 4
 hackpatches_start:
+  #ifdef HACK_ENHANCED_2
+  .incbin "res/hack-enhanced-2.db", HACK2_BASE_DB_SIZE
+  #else
   .incbin "res/hackpatches.db"
+  #endif
   .balign 4
 hackpatches_end:
+#endif
+
+#ifdef HACK_ENHANCED_2
+  @ 菜单和启动资源使用 DirectSave 固定入口前的空位。
+  .org RESIDENT_FULL_ROM - 0x08000000
+  .incbin "ingame.resident.full.flash"
+  .org RESIDENT_COMPACT_ROM - 0x08000000
+ingame_compact_raw_body:
+  .incbin "ingame.resident.compact.flash"
+  .org RESIDENT_FONT_ROM - 0x08000000
+  .incbin "ingame.resident.fonts"
+  .org RESIDENT_LANGUAGE_ROM - 0x08000000
+  .incbin "res/menu-languages.bin"
+  .balign 4
+cheat_gbk_start:
+  .incbin "res/cheat_gbk.bin"
+cheat_gbk_end:
+  .balign 4
+ingame_body_start:
+  .incbin "ingame.resident.full.stage"
+  .balign 4
+ingame_body_end:
+ingame_compact_body_start:
+  .incbin "ingame.resident.compact.stage"
+  .balign 4
+ingame_compact_body_end:
 #endif
 
 #if defined(SUPPORT_NORGAMES)
@@ -863,19 +906,21 @@ flash_igm_trampoline:
   .org 0x00198608
   mrs r2, CPSR
   msr CPSR_c, #0x97
-  mov r1, sp
+  and r1, sp, #3
   msr CPSR_cxs, r2
-  cmp r1, #0
-  ldreq r1, 3f
-  ldrne r1, 4f
+5: add r1, pc, r1, lsl #2
+  ldr r1, [r1, #(3f - 5b - 8)]
   // 返回菜单时按 1 KiB 对齐寻找旧桥接基址，先切回其原有 IRQ 入口。
   str r1, [r0, #-4]
   msr CPSR_f, r2
   bx r1
 3: .word (IGM_NOR_TRAMPOLINE_ADDR + FLASH_IGM_TRAMP_NOCHEATS_OFF)
 4: .word (IGM_NOR_TRAMPOLINE_ADDR + FLASH_IGM_TRAMP_CHEATS_OFF)
+   .word (IGM_NOR_TRAMPOLINE_ADDR + FLASH_IGM_TRAMP_SLOWNOR_NOCHEATS_OFF)
+   .word (IGM_NOR_TRAMPOLINE_ADDR + FLASH_IGM_TRAMP_SLOWNOR_CHEATS_OFF)
 #endif
 
+#ifndef HACK_ENHANCED_2
   cheat_gbk_start:
     .balign 4
     .incbin "res/cheat_gbk.bin"
@@ -895,5 +940,9 @@ menu_languages_start:
   .incbin "res/menu-languages.bin"
   .balign 4
 menu_languages_end:
+  .balign 4
+ingame_compact_raw_body:
+  .incbin "ingamemenu.compact.flash"
+#endif
 #endif
 

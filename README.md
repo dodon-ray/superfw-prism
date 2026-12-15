@@ -1,8 +1,11 @@
 # SuperFW · Prism
 
-面向 **SuperChis**（GBA 烧录卡）的 SuperFW 衍生固件，在第 1 条主线（SuperFW v0.22 + R88-B 中文/兼容线）之上，重做了**界面外壳**与**阅读体验**：科技风顶栏、12 套可切换配色、ROM 封面缩略图、带编码记忆的 TXT 小说阅读器。
+面向 **SuperChis**（GBA 烧录卡）的 SuperFW 衍生固件：底座是上游 **SuperFW v0.24**，界面外壳与阅读体验是 Prism 自己的——科技风顶栏、12 套可切换配色、ROM 封面缩略图、带编码记忆的 TXT 小说阅读器。
 
-当前版本：**1.0**（内部构建线 `fwv112`，固件信息页显示 `Prism Edition`）
+当前版本：**1.1**（底座 SuperFW v0.24，固件信息页显示 `Version 0.24 (b1120001)` + `Prism Edition`）
+
+- 1.0：在 SuperFW v0.22 + R88-B 线上做 Prism 外观层
+- 1.1：整棵树升到 **SuperFW v0.24**，Prism 外观层全部保留，补丁库从 2482 条涨到 2489 条
 
 > 本项目不包含任何游戏 ROM，也不提供下载。请只对你合法持有的游戏备份使用本固件。
 
@@ -15,7 +18,8 @@
 - [这是什么](#这是什么)
 - [截图](#截图)
 - [游戏适配（这条线的核心）](#游戏适配这条线的核心)
-- [1.0 改了什么](#10-改了什么)
+- [1.1 改了什么（底座升级）](#11-改了什么底座升级)
+- [Prism 改了什么（1.0 起的界面层）](#prism-改了什么10-起的界面层)
 - [如何使用](#如何使用)
 - [封面缩略图包（covers.pak）](#封面缩略图包coverspak)
 - [TXT 小说阅读器](#txt-小说阅读器)
@@ -37,35 +41,75 @@
 
 本仓库是它在 **SuperChis** 上的一个衍生版本，可以理解成三层：
 
-1. **SuperFW v0.22**（davidgf）——固件主体：菜单、加载器、补丁引擎、游戏内菜单、存档、FatFs 集成。
-2. **R88-B 中文与兼容线**（moribaka 的 superfw-fix 及本项目此前的移植工作）——SuperChis 兼容层、内置补丁库 `res/hackpatches.db`、中文界面、12px 中文字形、大量汉化/改版 ROM 适配记录。这部分**原样继承**，本次没有改动补丁库。
-3. **Prism（本仓库新增）**——纯前端体验层：顶栏视觉、12 套配色、封面缩略图、TXT 阅读器。不碰补丁匹配、不改存档后端、不动 NOR 逻辑。
+1. **SuperFW v0.24**（davidgf 的固件主体 + moribaka 的 superfw-fix 线，Classic 树）——菜单、加载器、补丁引擎、常驻游戏内菜单、存档、FatFs 集成。
+2. **R88-B 中文与兼容线**——SuperChis 兼容层、中文界面、12px 中文字形，以及这条线上积累的汉化/改版 ROM 适配记录；补丁库已并入 v0.24 的 `res/hackpatches.db`（2489 条）。
+3. **Prism（本仓库）**——前端体验层 + 一条游戏适配线：顶栏视觉、12 套配色、封面缩略图、TXT 阅读器，以及《暗黑破坏神1》等移植 ROM 的代码级存档修补。不碰补丁匹配规则、不改 NOR 逻辑。
 
-换句话说：**Prism 只改你看得见的部分**。刷上去之后，补丁效果、存档行为、NOR 写入、游戏内菜单都和 R88-B 一致。
+换句话说：**界面是 Prism 自己的，底座补丁与存档能力跟着上游 v0.24 走**；对上上游是"同底 + 换壳"，对 R88-B 是"同一份补丁库 + 多一层界面 + 暗黑那条代码级适配"。
 
 ## 截图
 
-全部为上机（mGBA + SuperChis 卡镜像）实拍，2 倍整数放大后拼图。
+全部为上机实拍（mGBA + SuperChis 卡镜像 headless 跑真实固件），2 倍整数放大后拼图。
 
-**12 套主题 · 文件列表页（每套都带封面缩略图）**
+**12 套主题 · 界面设置页（"主题颜色"一行直接告诉你当前用的是哪套）**
 
-![主题配色 1/2](docs/screenshots/01_themes_1of2.png)
-![主题配色 2/2](docs/screenshots/02_themes_2of2.png)
+![主题配色 1/2](docs/screenshots/01_themes_settings_1of2.png)
+![主题配色 2/2](docs/screenshots/02_themes_settings_2of2.png)
 
-**12 套主题 · 界面设置页（"主题颜色"一行直接告诉你现在用的是哪套）**
+**12 套主题 · 文件列表页（同一套主题下封面缩略图都在，边框跟着主题走）**
 
-![主题设置 1/2](docs/screenshots/03_settings_1of2.png)
-![主题设置 2/2](docs/screenshots/04_settings_2of2.png)
+![主题缩略图 1/2](docs/screenshots/03_themes_covers_1of2.png)
+![主题缩略图 2/2](docs/screenshots/04_themes_covers_2of2.png)
 
-**封面缩略图（读取卡内 `/.superfw/covers.pak`，按游戏代码匹配）**
+**TXT 小说阅读器（目录 / 打开 / 21MB 大文件 / 菜单 / 全屏）**
 
-![封面缩略图](docs/screenshots/05_covers.png)
+![TXT 阅读器](docs/screenshots/05_reader.png)
 
-**TXT 小说阅读器（打开 / 翻页 / 全屏 / 菜单 / 自动编码）**
+**页面结构（6/7 页签、全局设置、工具页、信息页、游戏存档类型识别）**
 
-![TXT 阅读器](docs/screenshots/06_reader.png)
+![页面结构](docs/screenshots/06_pages.png)
 
-## 1.0 改了什么
+## 1.1 改了什么（底座升级）
+
+1.1 做的事情只有一件：**把整棵树从 SuperFW v0.22 换到 v0.24**，然后把 Prism 的外观层原样搬过去。外观一行没改，底座换了一代。
+
+上游 v0.24 在 2026-12-14 把仓库拆成三棵独立的树：根目录 Classic、`XMB/`、`Orbit/`。**我们只吃 Classic**——Prism 自己就是一套顶栏 UI，再叠 Orbit 的界面会打架；XMB/Orbit 不跟。
+
+底座 commit：`3868e68b9a2d3993157b56e46836d5b1d2a94b82`（`moribaka/superfw-fix`，Release `superchis-v0.24`），构建参数 `BOARD=chis`。
+
+### 从 v0.24 继承到的东西
+
+| 内容 | 说明 |
+| --- | --- |
+| 补丁库扩容 | `res/hackpatches.db` 2482 → **2489 条**（383,672 → 384,780 字节，HDB2 rev 76） |
+| 双库合并 | `HACK_ENHANCED_2`：官方 `patches.db` 与 `hackpatches.db` 在构建时合并成 `res/hack-enhanced-2.db`，补丁引擎按 SHA 命中，上游称匹配速度提升 2 倍以上 |
+| NOR 兼容模式 | 全局设置新增"校验写入内容""慢速 NOR"两项，换界面/开关都不需要重刷 NOR |
+| 常驻游戏内菜单 | resident IGM：菜单代码常驻 NOR、从 flash 取指，省出 EWRAM 给游戏；修了 IGM 文本溢出 |
+| 启动更快 | 上游实测开机到菜单约快 20% |
+| 刷写与 RTC | 修 SuperChis 刷写补丁的 bug、RTC 补丁支持改进 |
+| 新的 ROM 侧适配 | `res/rom-patches/`：绿宝石 Resolute 2.83 常驻菜单、Monomyth v1.2 简中、Diablo v0.9.7.8（含 `preservation_alias`）、GTA 前进 Beta 的 NOR 菜单 |
+
+### 上游 v0.24 顺手修好的游戏
+
+- 火纹《最后的承诺》V1.6 汉化（`952ff323`）：TF + NOR 都能呼出快捷菜单；《晓之女神＋苍炎的勇者》5.9.8 完结版 3（`f365e95f`）：仅 NOR
+- Diablo v0.9.7.8：TF / NOR 都能原生存档，**快捷菜单只有 NOR 侧有**；v0.9.4 维持原样
+- Monomyth v1.0 英文 / v1.2 简中：修复跨栈恢复新即时档，旧即时档仍可读
+
+### 为了搬过去，我们改的四处
+
+1. **字库索引宽度**：我们自己的 12px 中文块用 12 位索引（`FLAG_FW12`），上游 v0.24 的 `font_render.c` 换成了 13 位宽 + NOR 取指路径。把上游整份拿过来后，所有解码点改回 12 位，并保留 `FLAG_FW12` 分支——两套字库同一个渲染器跑。
+2. **启动汇编**：`rom_boot.S` 整份取上游（含 SDRAM 检测重构、NDS 判断修复），再把我们的 48×15 启动 LOGO 贴回同一条绘制路径。
+3. **语言数**：`tools/build_resident_menu.py` 里写死了 14 种语言的断言，我们只保留 `zh`，改成按生成的头文件动态比对。
+4. **构建体积**：compact 游戏内菜单在 GCC 13 下会超 28,388 B 预算，回填 `-fno-schedule-insns2` 后通过（余量 408 B），因此**必须 `make clean` 后整体构建**，增量构建会飘出预算 8 B。
+
+### 验证方式
+
+同一张卡镜像、同一个 ROM，`Prism 1.1`（v0.24 底座）与上游 `SuperChis-v0.24` 原版逐项 A/B：6/7 页签、12 套主题、阅读器、封面、存档类型识别全部一致；Diablo V1.0 在两边都能进标题屏。补丁库是从 v0.24 Release 固件里原样提取再回填的，没有跨版本换库。
+
+
+## Prism 改了什么（1.0 起的界面层）
+
+这一层从 1.0 起就没变过，1.1 只是跟着新底座重编了一遍。
 
 ### 顶栏（`src/menu.c`）
 
@@ -307,7 +351,13 @@ make BOARD=chis -j8
 
 产物：`superfw.fw`（刷机用）与 `superfw.gba`（模拟器用），两者内容一致。
 
-**可复现性**：本仓库当前源码树（`src/` + `res/`）直接构建，得到的固件与本 Release 的发布二进制**字节完全一致**——`md5 773023eb865fec3a6725b583279d5ea9`，1,788,928 字节。你可以自己编译一份对比。
+**可复现性**：本仓库当前源码树（`src/` + `res/`）直接构建，得到的固件与本 Release 的发布二进制**字节完全一致**——`md5 05032799540b245e153da40d5db96493`，1,673,216 字节。你可以自己编译一份对比。
+
+**注意必须 clean build**：桌面版游戏内菜单的压缩体积卡在 28,388 B 预算上（GCC 13 下增量构建会飘出 8 B 导致 `build_menu_assets.py` 报 `negative count`），所以：
+
+```bash
+make clean && make BOARD=chis -j8
+```
 
 ## 目录结构
 
@@ -331,17 +381,18 @@ dist/           本版发布二进制 + SHA256SUMS
 
 | 项 | 值 |
 |---|---|
-| 版本名 | SuperFW · Prism 1.0 |
-| 内部构建线 | `fwv112` |
-| 固件大小 | 1,788,928 B |
-| 固件 md5 | `773023eb865fec3a6725b583279d5ea9` |
-| 固件 sha256 | `485de2c34178c62c56de3545dc5f3df151e4adcd02131c140df67d929bd24790` |
-| 补丁库 `res/hackpatches.db` md5 | `70150f32b5b92dd6dae2ba517a290976` |
+| 版本名 | SuperFW · Prism 1.1 |
+| 底座 | SuperFW v0.24（Classic 树，`superchis-v0.24`） |
+| 固件内显示 | `Version 0.24 (b1120001)` + `Prism Edition` |
+| 固件大小 | 1,673,216 B |
+| 固件 md5 | `05032799540b245e153da40d5db96493` |
+| 固件 sha256 | `9bfa4c1491edb5a163af7adbb8748133aa88ea554f51266856fccbc2e0763c76` |
+| 补丁库 `res/hackpatches.db` md5 | `c0f57d0a33eae71e316e235ae7feefd1`（2489 条） |
 | 字库 `res/fonts.pack` md5 | `7c09b813f690edc14db1a12945e92f13` |
 | 金手指表 `res/cheat_gbk.bin` md5 | `398d85b4bd1b31f94927851c81432a3a` |
 | GB2312 码表 md5 | `f1fba8bcaedbe310646cb352fc19e757` |
 
-补丁库、字库、码表的指纹与 R88-B 基线一致，证明本次没有换库。
+补丁库用的是 v0.24 Release 里那一份（从固件原样提取后回填），2482 → 2489 条；字库、码表与 1.0 完全一致，证明 Prism 侧没有动过字体。
 
 ## 兼容性与已知问题
 
@@ -352,6 +403,9 @@ dist/           本版发布二进制 + SHA256SUMS
 - 封面宽度不一（75/84/119px 混排）时面板按右侧对齐，左边缘会参差，属预期。
 - 首次进某些游戏如果卡里残留全 `0xFF` 的旧 `.sav`，先删掉再新建档。
 - 阅读器的自动识别是启发式，遇到极小样本（几百字节、几乎全是 ASCII 的书）仍可能判断成 UTF-16；手动改一次即永久记住。
+- **游戏内菜单（IGM）没有实测**：v0.24 的 IGM 热键路径（`L+R+Start`，可在全局设置里改）与上游同版代码逐字节同源，但手头没有带 IGM 补丁的商业 ROM，模拟器里只验证到"游戏能正常启动、呼出条件未触发"，没有验到"按下真能弹出菜单"。实卡请看这一项。
+- **"最近游戏"列表只验证到 1 条**：模拟器 harness 不落盘，`/.superfw/recent.txt` 只能靠手工塞进去，塞多行时固件只读到第一行（上游 `SuperChis-v0.24` 原版表现完全相同，属同一份代码）。真机下由固件自己写入的文件是否正常，待实卡确认。
+- **SuperChis 的 NOR 相关操作**（写入内容校验、慢速 NOR）在模拟器里只能看到菜单项，没法验真实时序。
 
 ## 致谢
 
@@ -382,6 +436,6 @@ dist/           本版发布二进制 + SHA256SUMS
 
 ## English (short)
 
-**SuperFW · Prism** is a SuperChis-oriented fork of [SuperFW](https://github.com/davidgfnet/superfw) (based on the R88-B Chinese/compat line). It keeps the loader, patch engine, save backends and NOR logic untouched and reworks the shell: a reworked top tab bar (single face colour, 45° ramp + 1px seam, adaptive to 6/7 tabs), 12 selectable colour themes, ROM cover thumbnails from a packed `/.superfw/covers.pak`, and a built-in TXT reader (UTF-8 / GBK / UTF-16LE / UTF-16BE, auto-detect with per-book encoding memory).
+**SuperFW · Prism** is a SuperChis-oriented fork of [SuperFW](https://github.com/davidgfnet/superfw), based on upstream **SuperFW v0.24** (Classic tree of `superchis-v0.24`) plus the R88-B Chinese/compat line. It keeps the loader, patch engine, save backends and NOR logic untouched and reworks the shell: a reworked top tab bar (single face colour, 45° ramp + 1px seam, adaptive to 6/7 tabs), 12 selectable colour themes, ROM cover thumbnails from a packed `/.superfw/covers.pak`, and a built-in TXT reader (UTF-8 / GBK / UTF-16LE / UTF-16BE, auto-detect with per-book encoding memory).
 
-Build: `make BOARD=chis -j8` (devkitARM + Python 3 + host C++ compiler). The source tree builds byte-identical to the released binary (`md5 773023eb865fec3a6725b583279d5ea9`). Licensed GPL-3.0. No ROMs or copyrighted cover art are included.
+Build: `make BOARD=chis -j8` (devkitARM + Python 3 + host C++ compiler). The source tree builds byte-identical to the released binary (`md5 05032799540b245e153da40d5db96493`, 1,673,216 B). **Always `make clean` first** — the compact in-game menu sits 408 B under its 28,388 B budget and incremental builds drift past it. Licensed GPL-3.0. No ROMs or copyrighted cover art are included.
